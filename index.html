@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Interativo de Inglês</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Animação para resposta correta */
+        .correct-answer-pulse {
+            animation: pulse-green 0.8s ease-in-out;
+        }
+        @keyframes pulse-green {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            50% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        /* Animação para resposta incorreta */
+        .incorrect-answer-shake {
+            animation: shake-red 0.6s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake-red {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .option-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div id="quiz-container" class="w-full max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+        
+        <!-- Cabeçalho do Quiz -->
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-700">Quiz de Inglês</h1>
+            <div class="text-lg font-semibold bg-slate-200 text-slate-600 px-4 py-2 rounded-lg">
+                <span id="question-counter">1</span> / <span id="total-questions">20</span>
+            </div>
+        </div>
+
+        <!-- Pergunta -->
+        <div id="question-area" class="mb-6">
+            <p id="question-text" class="text-lg sm:text-xl font-medium leading-relaxed"></p>
+        </div>
+
+        <!-- Opções de Resposta -->
+        <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+            <!-- As opções serão inseridas aqui pelo JavaScript -->
+        </div>
+
+        <!-- Feedback e Explicação -->
+        <div id="feedback-area" class="hidden mt-6 p-4 rounded-lg bg-slate-50 border">
+            <h3 id="feedback-title" class="font-bold text-lg mb-2"></h3>
+            <p id="explanation-text" class="text-slate-600"></p>
+        </div>
+
+        <!-- Botão de Próxima Pergunta -->
+        <div class="flex justify-end mt-8">
+            <button id="next-btn" class="hidden bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition-colors duration-300 shadow-md">
+                Próxima Pergunta &rarr;
+            </button>
+        </div>
+    </div>
+
+    <!-- Tela de Resultados -->
+    <div id="results-container" class="hidden w-full max-w-2xl mx-auto bg-white p-8 sm:p-10 rounded-2xl shadow-lg text-center">
+        <h2 class="text-3xl sm:text-4xl font-bold text-slate-700 mb-4">Quiz Finalizado!</h2>
+        <p class="text-slate-600 text-lg mb-6">Seu resultado final é:</p>
+        <div id="score-circle" class="relative w-40 h-40 mx-auto bg-slate-100 rounded-full flex items-center justify-center mb-6">
+            <span id="score-percentage" class="text-4xl font-bold text-slate-800"></span>
+        </div>
+        <p id="feedback-message" class="text-xl font-semibold mb-8"></p>
+        <button id="restart-btn" class="w-full bg-blue-600 text-white font-bold py-4 px-8 rounded-lg hover:bg-blue-700 transition-colors duration-300 shadow-md text-lg">
+            Refazer o Quiz
+        </button>
+    </div>
+
+    <script>
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedbackArea = document.getElementById('feedback-area');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const explanationText = document.getElementById('explanation-text');
+        const nextBtn = document.getElementById('next-btn');
+        const quizContainer = document.getElementById('quiz-container');
+        const resultsContainer = document.getElementById('results-container');
+        const questionCounter = document.getElementById('question-counter');
+        const totalQuestionsEl = document.getElementById('total-questions');
+        const scorePercentage = document.getElementById('score-percentage');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const restartBtn = document.getElementById('restart-btn');
+
+        // Banco de 40 questões com base no documento de Inglês
+        const questionBank = [
+            {
+                question: "Qual das palavras abaixo é um 'neuter noun' (substantivo neutro)?",
+                options: ["king", "actress", "rooster", "book"],
+                answer: "book",
+                explanation: "Substantivo neutro é uma coisa, um objeto, algo que não é nem masculino nem feminino. 'Book' (livro) é um objeto, por isso é neutro."
+            },
+            {
+                question: "Qual par de palavras NÃO mostra um masculino e um feminino?",
+                options: ["man – woman", "king – queen", "doctor – nurse", "son – daughter"],
+                answer: "doctor – nurse",
+                explanation: "'Doctor' (médico ou médica) e 'nurse' (enfermeiro ou enfermeira) são profissões, não indicam um par de gêneros opostos como 'homem e mulher'."
+            },
+            {
+                question: "Complete a frase: 'The students ___ the test last week.'",
+                options: ["finish", "finished", "is finishing", "did finished"],
+                answer: "finished",
+                explanation: "A palavra 'last week' (semana passada) indica que a ação já acabou. Para o passado, usamos o verbo com '-ed' no final: 'finished' (terminaram)."
+            },
+            {
+                question: "Qual frase está no 'Past Continuous' (passado contínuo)?",
+                options: ["She studies English.", "She will study English.", "She was studying English.", "She studied English."],
+                answer: "She was studying English.",
+                explanation: "O 'Past Continuous' fala de algo que ESTAVA acontecendo no passado. A gente forma com 'was' ou 'were' + verbo com '-ing'. 'She was studying' significa 'Ela estava estudando'."
+            },
+            {
+                question: "Como se pergunta 'Você trabalhou ontem?' em inglês?",
+                options: ["You worked yesterday?", "Did you worked yesterday?", "Do you work yesterday?", "Did you work yesterday?"],
+                answer: "Did you work yesterday?",
+                explanation: "Para fazer uma pergunta no passado, usamos 'Did' no início. O truque é que o verbo principal ('work') volta ao normal, sem '-ed'. Por isso, o certo é 'Did you work'."
+            },
+            {
+                question: "Complete: 'I was tired, but my brothers ___ full of energy.'",
+                options: ["was", "is", "were", "did"],
+                answer: "were",
+                explanation: "'My brothers' (meus irmãos) é plural (mais de um). Para o plural no passado, usamos 'were' (estavam). 'Was' é usado para singular (uma pessoa só)."
+            },
+            {
+                question: "A palavra 'bland' significa 'sem gosto'. Qual palavra tem um significado parecido?",
+                options: ["Spicy (apimentado)", "Salty (salgado)", "Mild (suave)", "Sweet (doce)"],
+                answer: "Mild (suave)",
+                explanation: "Se algo é 'bland', não tem um sabor forte. 'Mild' também significa algo suave, sem intensidade. É o sinônimo mais próximo."
+            },
+            {
+                question: "Como se diz 'Ele fala alto' em inglês?",
+                options: ["He speaks loud.", "He speaks loudly.", "He speaks loudful.", "He speaks louds."],
+                answer: "He speaks loudly.",
+                explanation: "Para dizer o MODO como ele fala, usamos um advérbio. A maioria termina em '-ly'. 'Loudly' significa 'de forma alta' ou 'alto'."
+            },
+            {
+                question: "Qual palavra completa a frase 'She sings ___.'?",
+                options: ["beautiful", "beauty", "beautifully", "beautify"],
+                answer: "beautifully",
+                explanation: "Estamos descrevendo o jeito que ela canta, então precisamos de um advérbio. 'Beautifully' significa 'lindamente' ou 'de forma bonita'."
+            },
+            {
+                question: "Escolha a frase correta.",
+                options: ["My aunt is a prince.", "My uncle is a queen.", "My cousin is a waiter.", "My sister is a postman."],
+                answer: "My cousin is a waiter.",
+                explanation: "'Cousin' (primo ou prima) pode ser homem ou mulher. 'Waiter' (garçom) é masculino, então a frase é possível. As outras misturam gêneros de forma errada."
+            },
+            {
+                question: "O que a polícia fez ontem à noite? 'The police ___ the thief.'",
+                options: ["catch", "catched", "caught", "was catching"],
+                answer: "caught",
+                explanation: "'Catch' (pegar) é um verbo irregular. O passado dele não é com '-ed'. A forma correta é 'caught' (pegou)."
+            },
+            {
+                question: "O que você estava fazendo quando o telefone tocou? 'I ___ when the phone rang.'",
+                options: ["was sleeping", "sleeped", "slept", "am sleeping"],
+                answer: "was sleeping",
+                explanation: "A frase descreve uma ação que estava acontecendo ('dormindo') quando outra coisa aconteceu ('o telefone tocou'). Usamos o 'Past Continuous': 'was sleeping' (estava dormindo)."
+            },
+            {
+                question: "Qual pergunta está errada?",
+                options: ["Did she go to the party?", "What did you eat?", "Where they were yesterday?", "Did he like the movie?"],
+                answer: "Where they were yesterday?",
+                explanation: "Em perguntas com 'was' ou 'were', a gente inverte a ordem. O certo seria: 'Where were they yesterday?' (Onde eles estavam ontem?)."
+            },
+            {
+                question: "Qual é um 'neuter noun'?",
+                options: ["waitress", "nephew", "house", "hero"],
+                answer: "house",
+                explanation: "'House' (casa) é um objeto, uma coisa. Não tem gênero masculino ou feminino, por isso é um substantivo neutro."
+            },
+            {
+                question: "Complete: 'He didn't ___ the movie.'",
+                options: ["liked", "likes", "like", "liking"],
+                answer: "like",
+                explanation: "Quando usamos 'didn't' (a forma negativa do passado), o verbo que vem depois fica na sua forma normal, sem '-ed'. O certo é 'didn't like' (não gostou)."
+            },
+            {
+                question: "A palavra 'fast' (rápido) pode ser um adjetivo e um advérbio. Qual frase usa 'fast' como advérbio?",
+                options: ["It is a fast car.", "He runs very fast.", "The clock is fast.", "I like fast food."],
+                answer: "He runs very fast.",
+                explanation: "Na frase 'He runs very fast' (Ele corre muito rápido), 'fast' está dizendo o MODO como ele corre. Por isso, é um advérbio."
+            },
+            {
+                question: "Qual é o feminino de 'actor' (ator)?",
+                options: ["actress", "actora", "actine", "acting"],
+                answer: "actress",
+                explanation: "O feminino de 'actor' é 'actress' (atriz). Muitas profissões em inglês têm uma terminação diferente para o feminino."
+            },
+            {
+                question: "O que eles estavam fazendo? 'They ___ soccer in the park.'",
+                options: ["was playing", "played", "were playing", "did play"],
+                answer: "were playing",
+                explanation: "'They' (eles) é plural. Para dizer o que eles ESTAVAM fazendo, usamos 'were' + verbo com '-ing'. 'Were playing' significa 'estavam jogando'."
+            },
+            {
+                question: "Complete a pergunta: '___ you see the game last night?'",
+                options: ["Did", "Do", "Was", "Were"],
+                answer: "Did",
+                explanation: "Para fazer uma pergunta simples sobre algo que aconteceu no passado ('last night'), usamos o auxiliar 'Did' no começo."
+            },
+            {
+                question: "Como se diz 'Eu não estava lá' em inglês?",
+                options: ["I not was there.", "I wasn't there.", "I didn't was there.", "I no were there."],
+                answer: "I wasn't there.",
+                explanation: "A forma negativa de 'I was' (eu estava) é 'I was not', que a gente geralmente abrevia para 'I wasn't' (eu não estava)."
+            },
+            {
+                question: "Qual palavra é um advérbio?",
+                options: ["good", "well", "bad", "slow"],
+                answer: "well",
+                explanation: "'Well' (bem) é o advérbio que corresponde ao adjetivo 'good' (bom). Usamos 'well' para descrever como uma ação é feita. Ex: 'He plays well' (Ele joga bem)."
+            },
+            {
+                question: "O que aconteceu? 'It ___ a lot yesterday.'",
+                options: ["rain", "rained", "was raining", "did rain"],
+                answer: "rained",
+                explanation: "'Yesterday' (ontem) indica uma ação que já terminou no passado. O verbo 'rain' (chover) no passado simples fica 'rained' (choveu)."
+            },
+            {
+                question: "Qual é o masculino de 'witch' (bruxa)?",
+                options: ["wizard", "witcher", "witcho", "warlock"],
+                answer: "warlock",
+                explanation: "Embora 'wizard' (mago) seja comum, o par masculino tradicional para 'witch' é 'warlock' (bruxo)."
+            },
+            {
+                question: "Enquanto eu lia, minha irmã... 'While I was reading, my sister ___.'",
+                options: ["listened to music", "was listening to music", "did listen to music", "listen to music"],
+                answer: "was listening to music",
+                explanation: "A palavra 'while' (enquanto) geralmente indica duas ações acontecendo ao mesmo tempo no passado. Se uma é 'was reading', a outra também deve ser: 'was listening' (estava ouvindo)."
+            },
+            {
+                question: "A frase 'My dog is a she' está correta?",
+                options: ["Sim", "Não"],
+                answer: "Sim",
+                explanation: "Sim, está correto. Embora 'dog' seja neutro, usamos 'he' ou 'she' para animais de estimação quando sabemos o sexo e queremos dar um tratamento mais pessoal."
+            },
+            {
+                question: "Complete: 'She drives too ___.'",
+                options: ["fastly", "fast", "faster", "fastest"],
+                answer: "fast",
+                explanation: "Cuidado! 'Fast' é uma exceção. Ele é tanto adjetivo (rápido) quanto advérbio (rapidamente). A palavra 'fastly' não existe."
+            },
+            {
+                question: "O que ele te deu? 'What ___ he ___ you?'",
+                options: ["did / gave", "did / give", "does / give", "was / giving"],
+                answer: "did / give",
+                explanation: "É uma pergunta no passado. Usamos 'did' como auxiliar e o verbo principal ('give', dar) volta para a sua forma base, sem conjugação."
+            },
+            {
+                question: "Qual par é formado por dois substantivos masculinos?",
+                options: ["uncle - aunt", "prince - princess", "father - son", "husband - wife"],
+                answer: "father - son",
+                explanation: "O par 'father - son' (pai - filho) é o único formado por duas palavras que representam pessoas do sexo masculino."
+            },
+            {
+                question: "Complete: 'The children ___ happy at the party.'",
+                options: ["was", "is", "were", "be"],
+                answer: "were",
+                explanation: "'Children' (crianças) é uma palavra no plural. Para dizer que elas 'estavam' felizes, usamos 'were'."
+            },
+            {
+                question: "Como se escreve o advérbio de 'happy' (feliz)?",
+                options: ["happyly", "happily", "happilly", "happyely"],
+                answer: "happily",
+                explanation: "Quando a palavra termina em '-y', a gente troca o 'y' por 'i' e adiciona '-ly'. Então, 'happy' vira 'happily' (felizmente, de forma feliz)."
+            },
+            {
+                question: "Qual frase está incorreta?",
+                options: ["They didn't go out.", "He was watching TV.", "She sleeped well.", "We ate pizza."],
+                answer: "She sleeped well.",
+                explanation: "'Sleep' (dormir) é um verbo irregular. O passado não é 'sleeped', e sim 'slept'. A frase correta seria 'She slept well'."
+            },
+            {
+                question: "O que significa 'waitress'?",
+                options: ["Garçom", "Garçonete", "Cliente", "Cozinheiro"],
+                answer: "Garçonete",
+                explanation: "'Waiter' é o garçom (masculino), e 'waitress' é a garçonete (feminino)."
+            },
+            {
+                question: "Complete: 'I ___ my keys yesterday, but I found them this morning.'",
+                options: ["losed", "lost", "was losing", "did lose"],
+                answer: "lost",
+                explanation: "'Lose' (perder) é um verbo irregular. Seu passado simples é 'lost' (perdi). A ação aconteceu e terminou ontem."
+            },
+            {
+                question: "O que o professor estava fazendo? 'The teacher ___ when the students arrived.'",
+                options: ["was writing", "wrote", "writes", "did write"],
+                answer: "was writing",
+                explanation: "A ação de escrever estava em progresso quando os alunos chegaram. Para descrever essa cena, usamos o 'Past Continuous': 'was writing' (estava escrevendo)."
+            },
+            {
+                question: "Qual é um sinônimo de 'awful'?",
+                options: ["Great (ótimo)", "Nice (legal)", "Terrible (terrível)", "Okay (ok)"],
+                answer: "Terrible (terrível)",
+                explanation: "'Awful' é uma palavra usada para descrever algo muito ruim, horrível. 'Terrible' tem exatamente o mesmo significado."
+            },
+            {
+                question: "Complete a pergunta: '___ was she talking to?'",
+                options: ["What", "Who", "Where", "When"],
+                answer: "Who",
+                explanation: "A pergunta quer saber a pessoa com quem ela estava falando. A palavra para perguntar 'quem' é 'Who'."
+            },
+            {
+                question: "A palavra 'ship' (navio) é:",
+                options: ["Masculino", "Feminino", "Neutro", "Pode ser feminino"],
+                answer: "Pode ser feminino",
+                explanation: "Normalmente, 'ship' é neutro ('it'). Mas, por tradição, marinheiros e poetas se referem a navios e barcos como 'she' (ela), de forma afetiva."
+            },
+            {
+                question: "Complete: 'The baby cried ___.'",
+                options: ["loud", "loudly", "louder", "loudest"],
+                answer: "loudly",
+                explanation: "Para descrever o MODO como o bebê chorou, precisamos de um advérbio. 'Loudly' significa 'de forma barulhenta' ou 'alto'."
+            },
+            {
+                question: "Ela não me viu. 'She ___ me.'",
+                options: ["not see", "no saw", "didn't saw", "didn't see"],
+                answer: "didn't see",
+                explanation: "Para formar a negativa no passado simples, usamos 'didn't' e o verbo volta para a forma original ('see'). 'Saw' é o passado, mas não usamos com 'didn't'."
+            },
+            {
+                question: "O feminino de 'hero' (herói) é:",
+                options: ["heroin", "heress", "heroine", "she-hero"],
+                answer: "heroine",
+                explanation: "O feminino de 'hero' é 'heroine' (heroína). A palavra 'heroin' existe, mas significa 'heroína' (a droga), então cuidado!"
+            }
+        ];
+
+        let shuffledQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        const questionsPerRound = 20;
+
+        function shuffleArray(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function startQuiz() {
+            score = 0;
+            currentQuestionIndex = 0;
+            shuffledQuestions = shuffleArray([...questionBank]).slice(0, questionsPerRound);
+            totalQuestionsEl.textContent = questionsPerRound;
+            
+            resultsContainer.classList.add('hidden');
+            quizContainer.classList.remove('hidden');
+            
+            showQuestion();
+        }
+
+        function showQuestion() {
+            resetState();
+            const currentQuestion = shuffledQuestions[currentQuestionIndex];
+            questionText.textContent = currentQuestion.question;
+            questionCounter.textContent = currentQuestionIndex + 1;
+
+            currentQuestion.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add('option-btn', 'w-full', 'bg-slate-100', 'p-4', 'rounded-lg', 'text-left', 'hover:bg-slate-200', 'disabled:opacity-70', 'disabled:cursor-not-allowed');
+                button.addEventListener('click', selectAnswer);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function resetState() {
+            nextBtn.classList.add('hidden');
+            feedbackArea.classList.add('hidden');
+            while (optionsContainer.firstChild) {
+                optionsContainer.removeChild(optionsContainer.firstChild);
+            }
+        }
+
+        function selectAnswer(e) {
+            const selectedBtn = e.target;
+            const isCorrect = selectedBtn.textContent === shuffledQuestions[currentQuestionIndex].answer;
+
+            if (isCorrect) {
+                score++;
+                selectedBtn.classList.add('bg-green-500', 'text-white', 'correct-answer-pulse');
+                feedbackTitle.textContent = "Resposta Correta!";
+                feedbackTitle.className = 'font-bold text-lg mb-2 text-green-600';
+            } else {
+                selectedBtn.classList.add('bg-red-500', 'text-white', 'incorrect-answer-shake');
+                feedbackTitle.textContent = "Resposta Incorreta!";
+                feedbackTitle.className = 'font-bold text-lg mb-2 text-red-600';
+            }
+            
+            explanationText.textContent = shuffledQuestions[currentQuestionIndex].explanation;
+            feedbackArea.classList.remove('hidden');
+
+            Array.from(optionsContainer.children).forEach(button => {
+                if (button.textContent === shuffledQuestions[currentQuestionIndex].answer && !isCorrect) {
+                    button.classList.add('bg-green-500', 'text-white');
+                }
+                button.disabled = true;
+            });
+
+            nextBtn.classList.remove('hidden');
+        }
+
+        function showResults() {
+            quizContainer.classList.add('hidden');
+            resultsContainer.classList.remove('hidden');
+            
+            const percentage = Math.round((score / questionsPerRound) * 100);
+            scorePercentage.textContent = `${percentage}%`;
+
+            if (percentage >= 80) {
+                feedbackMessage.textContent = "Excelente! Você está acima da média e demonstrou um ótimo conhecimento.";
+                feedbackMessage.className = 'text-xl font-semibold mb-8 text-green-600';
+            } else if (percentage >= 60) {
+                feedbackMessage.textContent = "Bom trabalho! Você está na média, mas com um pouco mais de estudo pode alcançar a excelência.";
+                feedbackMessage.className = 'text-xl font-semibold mb-8 text-yellow-600';
+            } else {
+                feedbackMessage.textContent = "Não desanime! Estude um pouco mais os conceitos e tente novamente para melhorar seu resultado.";
+                feedbackMessage.className = 'text-xl font-semibold mb-8 text-red-600';
+            }
+        }
+
+        nextBtn.addEventListener('click', () => {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questionsPerRound) {
+                showQuestion();
+            } else {
+                showResults();
+            }
+        });
+
+        restartBtn.addEventListener('click', startQuiz);
+
+        // Iniciar o quiz quando a página carregar
+        startQuiz();
+    </script>
+</body>
+</html>
